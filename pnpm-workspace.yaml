@@ -17,6 +17,8 @@ allowedDeprecatedVersions:
 overrides:
   # The linter's nested Obsidian types still pin vulnerable Moment 2.29.4.
   'moment@>=2.29.2 <2.31.0': '2.31.0'
+  # ESLint plugins still request minimatch 8 through 10. Both fixes landed by 11.0.8.
+  'minimatch@>=8 <11.0.8': '11.0.21'
 allowBuilds:
   esbuild: true
   fsevents: false
