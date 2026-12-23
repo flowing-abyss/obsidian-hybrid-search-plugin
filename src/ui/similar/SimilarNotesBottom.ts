@@ -14,7 +14,12 @@ import { fetchSimilarNotesDetailed } from '../../search/similarNotes';
 import type { PluginContext } from '../pluginContext';
 import { runAllCleanupSteps } from '../shared/cleanup';
 import { fileToDragWikiLink, getResultTitle } from '../shared/noteUtils';
-import { stampPanelOwner } from '../shared/strayPanels';
+import {
+  EDITOR_ROWS,
+  releaseSimilarHost,
+  SIMILAR_HOST_CLASS,
+  stampPanelOwner,
+} from '../shared/strayPanels';
 import { SimilarNotesResults } from './SimilarNotesResults';
 
 const WATCH_ID_PREFIX = 'hybrid-search-similar-bottom';
@@ -146,7 +151,7 @@ export class SimilarNotesBottomManager {
       view = new SimilarNotesBottomView(this.app, this.plugin, markdownView, insertion.parentEl);
       this.views.set(markdownView, view);
     }
-    placeContainer(view.getContainerEl(), insertion, firstMount);
+    view.place(insertion, firstMount);
     view.refresh(force, silent);
     return true;
   }
@@ -154,6 +159,8 @@ export class SimilarNotesBottomManager {
 
 class SimilarNotesBottomView extends Component {
   private readonly containerEl: HTMLElement;
+  private layoutHost?: HTMLElement;
+  private rowObserver?: MutationObserver;
   private readonly countEl: HTMLElement;
   private readonly resultsEl: HTMLElement;
   private readonly searchWrapEl: HTMLElement;
@@ -288,8 +295,31 @@ class SimilarNotesBottomView extends Component {
     });
   }
 
-  getContainerEl(): HTMLElement {
-    return this.containerEl;
+  place(insertion: InsertionPoint, firstMount: boolean): void {
+    placeContainer(this.containerEl, insertion, firstMount);
+    const parent = insertion.parentEl;
+    if (this.layoutHost === parent) return;
+    this.releaseLayout();
+    if (!parent.matches('.cm-sizer, .mod-footer')) return;
+    this.layoutHost = parent;
+    parent.addClass(SIMILAR_HOST_CLASS);
+    if (!parent.hasClass('cm-sizer')) return;
+
+    // Obsidian 1.16 reserves tracks for title, properties and backlinks.
+    // Only direct children can add rows. Edits and search results live deeper.
+    const updateRows = () => {
+      parent.setCssProps({ [EDITOR_ROWS]: String(Math.max(1, parent.childElementCount - 3)) });
+    };
+    this.rowObserver = new MutationObserver(updateRows);
+    this.rowObserver.observe(parent, { childList: true });
+    updateRows();
+  }
+
+  private releaseLayout(): void {
+    this.rowObserver?.disconnect();
+    this.rowObserver = undefined;
+    if (this.layoutHost) releaseSimilarHost(this.layoutHost);
+    this.layoutHost = undefined;
   }
 
   refresh(force = false, silent = false): void {
@@ -311,6 +341,7 @@ class SimilarNotesBottomView extends Component {
       () => this.resultsView.unload(),
       () => super.unload(),
       () => this.containerEl.remove(),
+      () => this.releaseLayout(),
     );
   }
 

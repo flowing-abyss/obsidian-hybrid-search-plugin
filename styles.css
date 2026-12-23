@@ -1193,9 +1193,16 @@ li.hybrid-search-semantic-match {
 }
 
 /* Keep footer additions above recommendations without competing for DOM placement. */
-.mod-footer:has(> .hybrid-search-similar-bottom) {
+.mod-footer.ohs-similar-host {
   display: flex;
   flex-direction: column;
+}
+
+/* Keep the editor's click target and backlinks together after the footer blocks. */
+.markdown-source-view.mod-cm6 .cm-sizer.has-backlinks.ohs-similar-host {
+  grid-template-rows:
+    [title] auto [properties] auto [text] repeat(var(--ohs-editor-rows), auto)
+    [backlinks] minmax(min-content, 1fr);
 }
 
 .cm-sizer > .hybrid-search-similar-bottom,
@@ -1203,8 +1210,7 @@ li.hybrid-search-semantic-match {
   order: 1;
 }
 
-.cm-sizer:has(> .hybrid-search-similar-bottom) > .embedded-backlinks,
-.mod-footer:has(> .hybrid-search-similar-bottom) > .embedded-backlinks {
+.ohs-similar-host > .embedded-backlinks {
   order: 2;
 }
 

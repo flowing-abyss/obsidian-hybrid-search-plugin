@@ -33,6 +33,16 @@ export const BODY_PANEL_CLASSES = [
 /** Panels attached elsewhere outside the component tree, stamped through `stampPanelOwner`. */
 const EMBEDDED_PANEL_CLASSES = ['hybrid-search-similar-bottom'] as const;
 
+export const SIMILAR_HOST_CLASS = 'ohs-similar-host';
+export const EDITOR_ROWS = '--ohs-editor-rows';
+
+/** Leave layout in place if another installed copy still owns a panel here. */
+export function releaseSimilarHost(parent: HTMLElement): void {
+  if (parent.querySelector(':scope > .hybrid-search-similar-bottom')) return;
+  parent.removeClass(SIMILAR_HOST_CLASS);
+  parent.style.removeProperty(EDITOR_ROWS);
+}
+
 export const STRAY_PANEL_CLASSES = [...BODY_PANEL_CLASSES, ...EMBEDDED_PANEL_CLASSES];
 
 export type BodyPanelClass = (typeof BODY_PANEL_CLASSES)[number];
@@ -69,7 +79,10 @@ export function sweepStrayPanels(documents: Iterable<Document>, scope: StrayPane
   for (const ownerDocument of documents) {
     for (const element of ownerDocument.querySelectorAll(selector)) {
       const owner = element.getAttribute(PANEL_OWNER_ATTR);
-      if (owner === scope.ownerId || (owner === null && scope.includeUnstamped)) element.remove();
+      if (owner !== scope.ownerId && !(owner === null && scope.includeUnstamped)) continue;
+      const parent = element.parentElement;
+      element.remove();
+      if (parent?.hasClass(SIMILAR_HOST_CLASS)) releaseSimilarHost(parent);
     }
   }
 }

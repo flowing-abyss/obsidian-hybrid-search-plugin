@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { MarkdownRenderer, MarkdownView } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SearchResult } from '../src/search/contracts';
@@ -49,6 +50,45 @@ describe('Similar notes footer placement', () => {
   afterEach(() => {
     vi.useRealTimers();
     activeDocument.body.empty();
+  });
+
+  it('keeps the native backlinks row after all editor blocks without watching note content', async () => {
+    const styles = activeDocument.head.createEl('style', {
+      text: readFileSync('styles.css', 'utf8'),
+    });
+    const f = footerFixture('source', true);
+    f.root.addClass('mod-cm6');
+    f.sizer.addClass('has-backlinks');
+    f.sizer.prepend(createDiv('inline-title'), createDiv('metadata-container'));
+    const rows = () => f.sizer.style.getPropertyValue('--ohs-editor-rows');
+    const changed = vi.fn();
+    const observer = new MutationObserver(changed);
+    try {
+      f.manager.load();
+      await vi.advanceTimersByTimeAsync(150);
+      expect(getComputedStyle(f.sizer).gridTemplateRows).toContain('[backlinks]');
+      expect(rows()).toBe('2');
+      observer.observe(f.sizer, { attributes: true });
+      f.content.createDiv('cm-line');
+      f.app.workspace.trigger('layout-change');
+      await vi.advanceTimersByTimeAsync(150);
+      expect(changed).not.toHaveBeenCalled();
+
+      f.footer.insertBefore(f.addon, f.backlinkEl);
+      await Promise.resolve();
+      expect(rows()).toBe('3');
+      f.addon.remove();
+      await Promise.resolve();
+      expect(rows()).toBe('2');
+    } finally {
+      observer.disconnect();
+      f.manager.unload();
+      styles.remove();
+    }
+    f.sizer.createDiv();
+    await Promise.resolve();
+    expect(rows()).toBe('');
+    expect(f.sizer.className).toBe('cm-sizer has-backlinks');
   });
 
   it.each([
@@ -104,12 +144,15 @@ describe('Similar notes footer placement', () => {
     await vi.advanceTimersByTimeAsync(150);
     const panel = f.footer.querySelector('.hybrid-search-similar-bottom');
     expect(panel).not.toBeNull();
+    expect(f.footer.hasClass('ohs-similar-host')).toBe(true);
     const row = panel!.querySelector('.search-result-file-title');
 
     f.getMode.mockReturnValue('source');
     f.app.workspace.trigger('layout-change');
     await vi.advanceTimersByTimeAsync(150);
     expect([...editorSizer.children]).toEqual([editorContent, panel, editorBacklinks]);
+    expect(f.footer.hasClass('ohs-similar-host')).toBe(false);
+    expect(editorSizer.hasClass('ohs-similar-host')).toBe(true);
     editorSizer.remove();
     const replacement = editorRoot.createDiv({ cls: 'cm-sizer' });
     const replacementContent = replacement.createDiv({ cls: 'cm-contentContainer' });
@@ -118,9 +161,13 @@ describe('Similar notes footer placement', () => {
     await vi.advanceTimersByTimeAsync(150);
 
     expect([...replacement.children]).toEqual([replacementContent, panel, addon]);
+    expect(editorSizer.hasClass('ohs-similar-host')).toBe(false);
+    expect(editorSizer.style.getPropertyValue('--ohs-editor-rows')).toBe('');
+    expect(replacement.hasClass('ohs-similar-host')).toBe(true);
     expect(panel!.querySelector('.search-result-file-title')).toBe(row);
     expect(f.view.containerEl.querySelectorAll('.hybrid-search-similar-bottom')).toHaveLength(1);
     f.manager.unload();
+    expect(replacement.hasClass('ohs-similar-host')).toBe(false);
   });
 
   it.each(['source', 'preview'] as const)(

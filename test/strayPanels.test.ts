@@ -50,6 +50,20 @@ describe('createBodyPanel', () => {
 });
 
 describe('sweepStrayPanels', () => {
+  it('only clears editor layout when its last similar notes panel is removed', () => {
+    const host = activeDocument.body.createDiv('cm-sizer ohs-similar-host');
+    host.setCssProps({ '--ohs-editor-rows': '3' });
+    for (const id of ['one', 'two'])
+      stampPanelOwner(host.createDiv('hybrid-search-similar-bottom'), id);
+    sweepStrayPanels([activeDocument], { ownerId: 'one', includeUnstamped: false });
+    expect(host.hasClass('ohs-similar-host')).toBe(true);
+    expect(host.style.getPropertyValue('--ohs-editor-rows')).toBe('3');
+    sweepStrayPanels([activeDocument], { ownerId: 'two', includeUnstamped: false });
+    expect(host.hasClass('ohs-similar-host')).toBe(false);
+    expect(host.style.getPropertyValue('--ohs-editor-rows')).toBe('');
+    host.remove();
+  });
+
   it('removes every panel class owned by the instance', () => {
     for (const cls of BODY_PANEL_CLASSES) createBodyPanel(cls, 'hybrid-search');
 
